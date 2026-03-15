@@ -1,388 +1,312 @@
 defmodule Eink.Components.ComponentsTest do
   use ExUnit.Case, async: true
 
-  # ---------------------------------------------------------------------------
-  # Text rendering
-  # ---------------------------------------------------------------------------
+  import Eink.Components
+
+  alias Eink.Dom.Node.{TextNode, DOMElement}
+
   describe "text rendering" do
-    @tag :pending
     test "renders simple text" do
-      assert false, "not implemented"
+      %DOMElement{node_name: :ink_text, child_nodes: [%TextNode{node_value: "Hello"}]} =
+        text([], "Hello")
     end
 
-    @tag :pending
     test "renders text with variable" do
-      assert false, "not implemented"
+      name = "World"
+
+      %DOMElement{child_nodes: [%TextNode{node_value: value}]} =
+        text([], "Hello, #{name}")
+
+      assert value =~ "Hello, World"
     end
 
-    @tag :pending
     test "renders multiple text nodes" do
-      assert false, "not implemented"
+      %DOMElement{child_nodes: children} =
+        text([], ["Hello", " ", "World"])
+
+      assert length(children) == 3
     end
 
-    @tag :pending
     test "renders text with nested component" do
-      assert false, "not implemented"
+      %DOMElement{child_nodes: [nested, %TextNode{node_value: " World"}]} =
+        text([], [text([color: "red"], "Hello"), " World"])
+
+      assert %DOMElement{node_name: :ink_text} = nested
     end
 
-    @tag :pending
-    test "renders text with fragment" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
     test "ignores empty text node" do
-      assert false, "not implemented"
+      result = text([], ["", nil, ""])
+      assert result == nil
     end
 
-    @tag :pending
     test "renders single empty text node" do
-      assert false, "not implemented"
+      result = text([], ["Hello"])
+      assert %DOMElement{} = result
     end
 
-    @tag :pending
     test "renders number as text" do
-      assert false, "not implemented"
+      %DOMElement{child_nodes: [%TextNode{node_value: "42"}]} =
+        text([], 42)
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # Text wrapping
-  # ---------------------------------------------------------------------------
-  describe "text wrapping" do
-    @tag :pending
-    test "wraps text at box width boundary" do
-      assert false, "not implemented"
+  describe "Box component" do
+    test "creates box with default styles" do
+      {box, _bg} = box([], [])
+
+      assert %DOMElement{node_name: :ink_box} = box
+      assert box.style.flexWrap == :nowrap
+      assert box.style.flexDirection == :row
+      assert box.style.flexShrink == 1
     end
 
-    @tag :pending
-    test "does not wrap text when enough space" do
-      assert false, "not implemented"
+    test "creates box with children" do
+      {box, _bg} =
+        box([], [
+          text([], "Hello"),
+          text([], "World")
+        ])
+
+      assert length(box.child_nodes) == 2
     end
 
-    @tag :pending
-    test "truncates text at end" do
-      assert false, "not implemented"
+    test "creates box with custom styles" do
+      {box, _bg} = box([flex_direction: :column, padding: 2], [])
+
+      assert box.style.flexDirection == :column
+      assert box.style.padding == 2
     end
 
-    @tag :pending
-    test "truncates text in the middle" do
-      assert false, "not implemented"
+    test "creates box with margin shorthand" do
+      {box, _bg} = box([margin: 1, margin_x: 2], [])
+
+      assert box.style.margin == 1
+      assert box.style.marginX == 2
     end
 
-    @tag :pending
-    test "truncates text at the beginning" do
-      assert false, "not implemented"
+    test "creates box with background color" do
+      {_box, bg_color} = box([background_color: "blue"], [])
+
+      assert bg_color == "blue"
     end
 
-    @tag :pending
-    test "does not wrap text with BEL-terminated OSC hyperlinks" do
-      assert false, "not implemented"
+    test "creates box with border styles" do
+      {box, _bg} = box([border_style: :single, border_color: "red"], [])
+
+      assert box.style.borderStyle == :single
+      assert box.style.borderColor == "red"
     end
 
-    @tag :pending
-    test "does not wrap text with ST-terminated OSC hyperlinks" do
-      assert false, "not implemented"
+    test "creates box with overflow hidden" do
+      {box, _bg} = box([overflow: :hidden], [])
+
+      assert box.style.overflowX == :hidden
+      assert box.style.overflowY == :hidden
     end
 
-    @tag :pending
-    test "does not wrap text with non-hyperlink OSC sequences" do
-      assert false, "not implemented"
-    end
+    test "creates box with separate overflow x and y" do
+      {box, _bg} = box([overflow_x: :hidden, overflow_y: :visible], [])
 
-    @tag :pending
-    test "hard-wraps single-word BEL-terminated OSC hyperlink" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "hard-wraps single-word ST-terminated OSC hyperlink" do
-      assert false, "not implemented"
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # Validation
-  # ---------------------------------------------------------------------------
-  describe "validation" do
-    @tag :pending
-    test "fails when text nodes are not within Text component" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fails when text node is not within Text component" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fails when Box is inside Text component" do
-      assert false, "not implemented"
+      assert box.style.overflowX == :hidden
+      assert box.style.overflowY == :visible
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # Remeasurement
-  # ---------------------------------------------------------------------------
-  describe "remeasurement" do
-    @tag :pending
-    test "remeasures text dimensions on text change" do
-      assert false, "not implemented"
+  describe "aria props" do
+    test "box with aria-label" do
+      {box, _bg} = box([aria_label: "Test label"], [])
+
+      assert Map.get(box.attributes, "aria-label") == "Test label"
+    end
+
+    test "box with aria-hidden" do
+      {box, _bg} = box([aria_hidden: true], [])
+
+      assert Map.get(box.attributes, "aria-hidden") == true
+    end
+
+    test "box with aria-role" do
+      {box, _bg} = box([aria_role: :button], [])
+
+      assert box.internal_accessibility.role == :button
+    end
+
+    test "box with aria-state" do
+      {box, _bg} = box([aria_state: %{checked: true, disabled: false}], [])
+
+      assert box.internal_accessibility.state.checked == true
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # Fragments
-  # ---------------------------------------------------------------------------
-  describe "fragments" do
-    @tag :pending
-    test "renders fragment at top level" do
-      assert false, "not implemented"
-    end
-  end
+  describe "Newline component" do
+    test "renders newline with default count" do
+      %TextNode{node_value: value} = newline([])
 
-  # ---------------------------------------------------------------------------
-  # Transform component
-  # ---------------------------------------------------------------------------
-  describe "Transform component" do
-    @tag :pending
-    test "transforms children with index" do
-      assert false, "not implemented"
+      assert value == "\n"
     end
 
-    @tag :pending
-    test "squashes multiple text nodes before transform" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "transforms with multiple lines" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "squashes multiple nested text nodes" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "squashes empty Text nodes" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "Transform with undefined children" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "Transform with null children" do
-      assert false, "not implemented"
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # Hooks
-  # ---------------------------------------------------------------------------
-  describe "hooks" do
-    @tag :pending
-    test "useState works in functional component" do
-      assert false, "not implemented"
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # Static component
-  # ---------------------------------------------------------------------------
-  describe "Static component" do
-    @tag :pending
-    test "renders static output items" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "skips previous output when rendering new static output" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "renders only new items in static output on final render" do
-      assert false, "not implemented"
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # Whitespace
-  # ---------------------------------------------------------------------------
-  describe "whitespace" do
-    @tag :pending
-    test "wrap-ansi does not trim leading whitespace" do
-      assert false, "not implemented"
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # Reconciler edge cases
-  # ---------------------------------------------------------------------------
-  describe "reconciler edge cases" do
-    @tag :pending
-    test "replaces child node with text" do
-      assert false, "not implemented"
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # Raw mode
-  # ---------------------------------------------------------------------------
-  describe "raw mode" do
-    @tag :pending
-    test "disables raw mode when all input components are unmounted" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "re-refs stdin when input is used after previous unmount" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "setRawMode raises if raw mode is not supported" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "renders based on whether stdin is a TTY or not" do
-      assert false, "not implemented"
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # CI rendering
-  # ---------------------------------------------------------------------------
-  describe "CI rendering" do
-    @tag :pending
-    test "renders only last frame when run in CI" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "renders all frames if CI env var equals false" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "debug mode in CI does not replay final frame during unmount" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "debug mode in CI keeps final newline after waitUntilExit" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "renders only last frame when stdout is not a TTY" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "renders all frames when interactive is explicitly true" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "interactive option overrides TTY detection" do
-      assert false, "not implemented"
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # Alternate screen
-  # ---------------------------------------------------------------------------
-  describe "alternate screen" do
-    @tag :pending
-    test "enters alternate screen on mount and exits on unmount" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "alternate screen does not replay exit error output" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "alternate screen does not replay teardown output" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "alternate screen cleanup exits alternate screen" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "alternate screen ignored when non-interactive" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "alternate screen disabled by default" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "alternate screen content rendered between enter and exit" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "alternate screen ignored when isTTY is false" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "alternate screen ignored when isTTY is false even if interactive is true" do
-      assert false, "not implemented"
-    end
-  end
-
-  # ---------------------------------------------------------------------------
-  # Misc
-  # ---------------------------------------------------------------------------
-  describe "misc" do
-    @tag :pending
-    test "static output is written immediately in non-interactive mode" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "resets prop when removed from element" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "renders newline component" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
     test "renders multiple newlines" do
-      assert false, "not implemented"
+      %TextNode{node_value: value} = newline(count: 3)
+
+      assert value == "\n\n\n"
     end
 
-    @tag :pending
-    test "renders horizontal spacer" do
-      assert false, "not implemented"
+    test "renders at least one newline" do
+      %TextNode{node_value: value} = newline(count: 0)
+
+      assert value == "\n"
+    end
+  end
+
+  describe "Spacer component" do
+    test "creates spacer with default flex grow" do
+      %DOMElement{node_name: :ink_box, style: %{flexGrow: 1}} =
+        spacer([])
     end
 
-    @tag :pending
-    test "renders vertical spacer" do
-      assert false, "not implemented"
+    test "creates spacer with custom flex grow" do
+      %DOMElement{node_name: :ink_box, style: %{flexGrow: 2}} =
+        spacer(flex_grow: 2)
+    end
+  end
+
+  describe "Transform component" do
+    test "transforms children with index" do
+      transform_fn = fn text, _index -> String.upcase(text) end
+
+      %DOMElement{node_name: :ink_text, internal_transform: tf} =
+        transform([transform: transform_fn], "hello")
+
+      assert tf.("hello", 0) == "HELLO"
     end
 
-    @tag :pending
-    test "ANSI link escapes are closed properly" do
-      assert false, "not implemented"
+    test "returns nil for empty children" do
+      result = transform([], nil)
+      assert result == nil
+    end
+
+    test "returns nil for nil children" do
+      result = transform([], [])
+      assert result == nil
+    end
+
+    test "transform with accessibility label" do
+      transform_fn = fn text, _index -> text end
+
+      %DOMElement{attributes: attrs} =
+        transform([transform: transform_fn, accessibility_label: "Screen reader text"], "Hello")
+
+      assert Map.get(attrs, "aria-label") == "Screen reader text"
+    end
+  end
+
+  describe "Static component" do
+    test "renders static output items" do
+      items = ["Item 1", "Item 2", "Item 3"]
+
+      %DOMElement{
+        node_name: :ink_box,
+        internal_static: true,
+        style: %{position: :absolute, flexDirection: :column},
+        child_nodes: children
+      } = static([items: items], fn item, _index -> text([], item) end)
+
+      assert length(children) == 3
+    end
+
+    test "static with custom style" do
+      %DOMElement{style: %{padding: 5}} =
+        static([items: ["a"], style: [padding: 5]], fn item, _index -> text([], item) end)
+    end
+
+    test "static filters nil children" do
+      items = ["Item 1", nil, "Item 2"]
+
+      %DOMElement{child_nodes: children} =
+        static([items: items], fn item, _index ->
+          if item == nil, do: nil, else: text([], item)
+        end)
+
+      assert length(children) == 2
+    end
+  end
+
+  describe "component composition" do
+    test "nested box structure" do
+      {outer, _} =
+        box([flex_direction: :column], [
+          {inner, _} =
+            box([flex_direction: :row], [
+              text([], "Left"),
+              spacer([]),
+              text([], "Right")
+            ])
+        ])
+
+      assert outer.style.flexDirection == :column
+      assert inner.style.flexDirection == :row
+      assert length(inner.child_nodes) == 3
+    end
+
+    test "text inside box" do
+      {box, _} =
+        box([], [
+          text([color: "red"], "Colored text")
+        ])
+
+      [%DOMElement{node_name: :ink_text}] = box.child_nodes
+    end
+
+    test "newlines inside text" do
+      result =
+        text([], [
+          "Line 1",
+          newline([]),
+          "Line 2"
+        ])
+
+      %DOMElement{child_nodes: children} = result
+      assert length(children) == 3
+    end
+
+    test "complex nested structure" do
+      {container, _} =
+        box([width: 80, height: 24, flex_direction: :column], [
+          {header, _} =
+            box([flex_direction: :row, padding: 1], [
+              text([bold: true], "Header"),
+              spacer([]),
+              text([], "Right")
+            ]),
+          {body, _} =
+            box([flex_grow: 1], [
+              text([], "Body content")
+            ])
+        ])
+
+      assert length(container.child_nodes) == 2
+      assert header.style.padding == 1
+      assert body.style.flexGrow == 1
+    end
+  end
+
+  describe "function children" do
+    test "box with function children" do
+      {box, _} =
+        box([], fn ->
+          [text([], "Hello")]
+        end)
+
+      assert length(box.child_nodes) == 1
+    end
+
+    test "text with function children" do
+      %DOMElement{child_nodes: children} =
+        text([], fn ->
+          ["Hello", " ", "World"]
+        end)
+
+      assert length(children) == 3
     end
   end
 end

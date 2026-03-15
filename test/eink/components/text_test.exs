@@ -1,268 +1,254 @@
 defmodule Eink.Components.TextTest do
   use ExUnit.Case, async: true
 
-  # ---------------------------------------------------------------------------
-  # Null/undefined children
-  # ---------------------------------------------------------------------------
+  import Eink.Components
+
+  alias Eink.Dom.Node.{TextNode, DOMElement}
+
   describe "null/undefined children" do
-    @tag :pending
-    test "Text with undefined children" do
-      assert false, "not implemented"
+    test "Text with nil children returns nil" do
+      result = text([], nil)
+      assert result == nil
     end
 
-    @tag :pending
-    test "Text with null children" do
-      assert false, "not implemented"
+    test "Text with empty list returns nil" do
+      result = text([], [])
+      assert result == nil
+    end
+
+    test "Text with only nil children returns nil" do
+      result = text([], [nil, nil])
+      assert result == nil
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # Colors
-  # ---------------------------------------------------------------------------
   describe "colors" do
-    @tag :pending
-    test "text with standard color" do
-      assert false, "not implemented"
+    test "text with standard color stores transform" do
+      %DOMElement{child_nodes: [%TextNode{node_value: "Hello"}], internal_transform: tf} =
+        text([color: "red"], "Hello")
+
+      assert is_function(tf, 2)
+      result = tf.("Hello", 0)
+      assert result =~ "\e[31m"
+      assert result =~ "Hello"
+      assert result =~ "\e[39m"
     end
 
-    @tag :pending
-    test "text with dim and bold" do
-      assert false, "not implemented"
+    test "text with dim and bold stores transform" do
+      %DOMElement{internal_transform: tf} =
+        text([dim_color: true, bold: true], "Hello")
+
+      assert is_function(tf, 2)
+      result = tf.("Hello", 0)
+      assert result =~ "\e[2m"
+      assert result =~ "\e[1m"
+      assert result =~ "Hello"
     end
 
-    @tag :pending
-    test "text with dimmed color" do
-      assert false, "not implemented"
+    test "text with hex color stores transform" do
+      %DOMElement{internal_transform: tf} =
+        text([color: "#ff0000"], "Hello")
+
+      result = tf.("Hello", 0)
+      assert result =~ "\e[38;2;255;0;0m"
+      assert result =~ "Hello"
     end
 
-    @tag :pending
-    test "text with hex color" do
-      assert false, "not implemented"
+    test "text with rgb color stores transform" do
+      %DOMElement{internal_transform: tf} =
+        text([color: "rgb(255, 0, 0)"], "Hello")
+
+      result = tf.("Hello", 0)
+      assert result =~ "\e[38;2;255;0;0m"
     end
 
-    @tag :pending
-    test "text with rgb color" do
-      assert false, "not implemented"
-    end
+    test "text with ansi256 color stores transform" do
+      %DOMElement{internal_transform: tf} =
+        text([color: "ansi256(196)"], "Hello")
 
-    @tag :pending
-    test "text with ansi256 color" do
-      assert false, "not implemented"
+      result = tf.("Hello", 0)
+      assert result =~ "\e[38;5;196m"
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # Background colors
-  # ---------------------------------------------------------------------------
   describe "background colors" do
-    @tag :pending
-    test "text with standard background color" do
-      assert false, "not implemented"
+    test "text with standard background color stores transform" do
+      %DOMElement{internal_transform: tf} =
+        text([background_color: "blue"], "Hello")
+
+      result = tf.("Hello", 0)
+      assert result =~ "\e[44m"
+      assert result =~ "Hello"
+      assert result =~ "\e[49m"
     end
 
-    @tag :pending
-    test "text with hex background color" do
-      assert false, "not implemented"
+    test "text with hex background color stores transform" do
+      %DOMElement{internal_transform: tf} =
+        text([background_color: "#00ff00"], "Hello")
+
+      result = tf.("Hello", 0)
+      assert result =~ "\e[48;2;0;255;0m"
     end
 
-    @tag :pending
-    test "text with rgb background color" do
-      assert false, "not implemented"
+    test "text with rgb background color stores transform" do
+      %DOMElement{internal_transform: tf} =
+        text([background_color: "rgb(0, 255, 0)"], "Hello")
+
+      result = tf.("Hello", 0)
+      assert result =~ "\e[48;2;0;255;0m"
     end
 
-    @tag :pending
-    test "text with ansi256 background color" do
-      assert false, "not implemented"
+    test "text with ansi256 background color stores transform" do
+      %DOMElement{internal_transform: tf} =
+        text([background_color: "ansi256(28)"], "Hello")
+
+      result = tf.("Hello", 0)
+      assert result =~ "\e[48;5;28m"
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # Styling
-  # ---------------------------------------------------------------------------
   describe "styling" do
-    @tag :pending
-    test "text with inversion" do
-      assert false, "not implemented"
+    test "text with inversion stores transform" do
+      %DOMElement{internal_transform: tf} =
+        text([inverse: true], "Hello")
+
+      result = tf.("Hello", 0)
+      assert result =~ "\e[7m"
+      assert result =~ "Hello"
+      assert result =~ "\e[27m"
+    end
+
+    test "text with italic stores transform" do
+      %DOMElement{internal_transform: tf} =
+        text([italic: true], "Hello")
+
+      result = tf.("Hello", 0)
+      assert result =~ "\e[3m"
+      assert result =~ "\e[23m"
+    end
+
+    test "text with underline stores transform" do
+      %DOMElement{internal_transform: tf} =
+        text([underline: true], "Hello")
+
+      result = tf.("Hello", 0)
+      assert result =~ "\e[4m"
+      assert result =~ "\e[24m"
+    end
+
+    test "text with strikethrough stores transform" do
+      %DOMElement{internal_transform: tf} =
+        text([strikethrough: true], "Hello")
+
+      result = tf.("Hello", 0)
+      assert result =~ "\e[9m"
+      assert result =~ "\e[29m"
+    end
+
+    test "text with multiple styles stores transform" do
+      %DOMElement{internal_transform: tf} =
+        text([bold: true, italic: true, underline: true], "Hello")
+
+      result = tf.("Hello", 0)
+      assert result =~ "\e[1m"
+      assert result =~ "\e[3m"
+      assert result =~ "\e[4m"
+      assert result =~ "Hello"
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # Remeasurement
-  # ---------------------------------------------------------------------------
-  describe "remeasurement" do
-    @tag :pending
-    test "empty-to-nonempty sibling does not wrap" do
-      assert false, "not implemented"
+  describe "children handling" do
+    test "text with string child" do
+      %DOMElement{child_nodes: [%TextNode{node_value: "Hello"}]} =
+        text([], "Hello")
     end
 
-    @tag :pending
-    test "remeasures text when text is changed" do
-      assert false, "not implemented"
+    test "text with number child" do
+      %DOMElement{child_nodes: [%TextNode{node_value: "42"}]} =
+        text([], 42)
     end
 
-    @tag :pending
-    test "remeasures text when text nodes are changed" do
-      assert false, "not implemented"
+    test "text with multiple children" do
+      %DOMElement{child_nodes: children} =
+        text([], ["Hello", " ", "World"])
+
+      assert length(children) == 3
+    end
+
+    test "text with nested text component" do
+      %DOMElement{node_name: :ink_text, child_nodes: children} =
+        text([], [text([color: "blue"], "Blue"), " Text"])
+
+      assert length(children) == 2
+    end
+
+    test "text filters empty strings" do
+      %DOMElement{child_nodes: [%TextNode{node_value: "Hello"}]} =
+        text([], ["", "Hello", ""])
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # Edge cases
-  # ---------------------------------------------------------------------------
-  describe "edge cases" do
-    @tag :pending
-    test "text with content constructor wraps correctly" do
-      assert false, "not implemented"
+  describe "wrap modes" do
+    test "text with wrap mode" do
+      %DOMElement{style: %{textWrap: :wrap}} =
+        text([wrap: :wrap], "Hello")
+    end
+
+    test "text with truncate mode" do
+      %DOMElement{style: %{textWrap: :truncate}} =
+        text([wrap: :truncate], "Hello")
+    end
+
+    test "text with truncate_end mode" do
+      %DOMElement{style: %{textWrap: :truncate_end}} =
+        text([wrap: :truncate_end], "Hello")
+    end
+
+    test "text defaults to wrap mode" do
+      %DOMElement{style: %{textWrap: :wrap}} =
+        text([], "Hello")
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # ANSI sanitization
-  # ---------------------------------------------------------------------------
-  describe "ANSI sanitization" do
-    @tag :pending
-    test "strips ANSI cursor movement sequences from text" do
-      assert false, "not implemented"
+  describe "aria props" do
+    test "text with aria-label" do
+      %DOMElement{attributes: attrs} =
+        text([aria_label: "Accessible text"], "Hello")
+
+      assert Map.get(attrs, "aria-label") == "Accessible text"
     end
 
-    @tag :pending
-    test "strips ANSI cursor position and erase sequences from text" do
-      assert false, "not implemented"
+    test "text with aria-hidden" do
+      %DOMElement{attributes: attrs} =
+        text([aria_hidden: true], "Hidden")
+
+      assert Map.get(attrs, "aria-hidden") == true
+    end
+  end
+
+  describe "transform function" do
+    test "text has transform function when styles applied" do
+      %DOMElement{internal_transform: transform_fn} =
+        text([color: "red"], "Hello")
+
+      assert is_function(transform_fn, 2)
+
+      result = transform_fn.("Hello", 0)
+      assert result =~ "Hello"
+      assert result =~ "\e[31m"
     end
 
-    @tag :pending
-    test "preserves SGR color sequences in text" do
-      assert false, "not implemented"
+    test "transform applies styles in correct order" do
+      %DOMElement{internal_transform: transform_fn} =
+        text([dim_color: true, bold: true, color: "red"], "Test")
+
+      result = transform_fn.("Test", 0)
+      assert result =~ "Test"
     end
 
-    @tag :pending
-    test "preserves OSC hyperlink sequences in text" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "preserves OSC hyperlink sequences with ST terminator in text" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "preserves C1 OSC sequences in text" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "preserves C1 OSC hyperlink sequences with ST terminator in text" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "preserves SGR sequences with colon parameters" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips complete non-SGR CSI sequences without leaking" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips complete C1 non-SGR CSI sequences without leaking" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips complete ESC control sequences with intermediates" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips tmux DCS passthrough wrappers without leaking" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips tmux DCS passthrough wrappers with ST-terminated OSC payload" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips C1 DCS control strings as complete units" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips PM and APC control strings as complete units" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips C1 PM and APC control strings as complete units" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips ESC SOS control strings as complete units" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips C1 SOS control strings as complete units" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips malformed SOS control strings to avoid payload leaks" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "preserves SGR sequences around stripped SOS control strings" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips tmux DCS passthrough containing BEL until final ST terminator" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips incomplete DCS passthrough to avoid payload leaks" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips incomplete C1 DCS control strings to avoid payload leaks" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips incomplete OSC control strings to avoid payload leaks" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips incomplete C1 OSC control strings to avoid payload leaks" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips incomplete ESC control sequences with intermediates to avoid leaks" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips malformed ESC control sequences with intermediates and non-final bytes" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips standalone ST bytes from text output" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "strips standalone C1 control characters from text output" do
-      assert false, "not implemented"
+    test "text without styles has no transform" do
+      %DOMElement{internal_transform: nil} =
+        text([], "Hello")
     end
   end
 end

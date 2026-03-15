@@ -29,6 +29,8 @@ defmodule Eink do
   - `Eink.Hooks.UseBoxMetrics` - Measure computed layout metrics
   """
 
+  alias Eink.Render.RenderToString
+
   @version Mix.Project.config()[:version]
 
   @spec version() :: String.t()
@@ -46,10 +48,31 @@ defmodule Eink do
 
   @doc """
   Render a component tree to a string without terminal interaction.
+
+  Useful for:
+  - Generating documentation
+  - Writing output to files
+  - Testing
+  - Any scenario where you need the rendered output without a terminal session
+
+  ## Options
+
+  - `:columns` - terminal width in columns (default: 80)
+  - `:rows` - terminal height in rows (default: 24)
+
+  ## Examples
+
+      iex> import Eink.Components.Text
+      iex> Eink.render_to_string(text([], "Hello, World!"))
+      "Hello, World!"
+
+      iex> import Eink.Components.{Box, Text}
+      iex> Eink.render_to_string(box([width: 10], [text([], "Hello")]), columns: 20)
+      "Hello     "
   """
   @spec render_to_string(term(), keyword()) :: String.t()
-  def render_to_string(_element, _opts \\ []) do
-    ""
+  def render_to_string(element, opts \\ []) do
+    RenderToString.render_to_string(element, opts)
   end
 
   @doc """

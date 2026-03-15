@@ -184,7 +184,7 @@ defmodule Eink.Output do
           transformed_line = apply_transformers(line, transformers, line_index)
           chars = to_styled_chars(transformed_line)
 
-          {canvas_acc, _} =
+          {canvas_updated, _} =
             Enum.reduce(chars, {canvas_acc, x}, fn char, {canvas_inner, x_acc} ->
               char_width = max(1, MeasureText.measure_width(char.value))
 
@@ -193,11 +193,11 @@ defmodule Eink.Output do
                 |> Enum.at(y_acc)
                 |> List.update_at(x_acc, fn _ -> %{char | width: char_width} end)
 
-              canvas_updated = List.update_at(canvas_inner, y_acc, fn _ -> updated_line end)
+              canvas_new = List.update_at(canvas_inner, y_acc, fn _ -> updated_line end)
 
               if char_width > 1 do
-                canvas_updated =
-                  Enum.reduce(1..(char_width - 1), canvas_updated, fn offset, canvas_tmp ->
+                canvas_new =
+                  Enum.reduce(1..(char_width - 1), canvas_new, fn offset, canvas_tmp ->
                     line_at_y = Enum.at(canvas_tmp, y_acc)
 
                     updated_line_at_y =
@@ -208,13 +208,13 @@ defmodule Eink.Output do
                     List.update_at(canvas_tmp, y_acc, fn _ -> updated_line_at_y end)
                   end)
 
-                {canvas_updated, x_acc + char_width}
+                {canvas_new, x_acc + char_width}
               else
-                {canvas_updated, x_acc + char_width}
+                {canvas_new, x_acc + char_width}
               end
             end)
 
-          {canvas_acc, y_acc + 1}
+          {canvas_updated, y_acc + 1}
         end
       end)
 
