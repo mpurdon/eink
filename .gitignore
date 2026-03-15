@@ -1,0 +1,10 @@
+.DS_Store
+/_build/
+/cover/
+/deps/
+/doc/
+*.ez
+*.beam
+erl_crash.dump
+*.plt
+*.plt.hash
