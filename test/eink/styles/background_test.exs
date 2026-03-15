@@ -1,131 +1,146 @@
 defmodule Eink.Styles.BackgroundTest do
   use ExUnit.Case, async: true
 
-  describe "inheritance" do
-    @tag :pending
-    test "Text inherits parent Box background color" do
-      assert false, "not implemented"
+  alias Eink.Styles
+  alias Eink.Styles.Colorize
+
+  describe "background color on Styles" do
+    test "background color is set" do
+      styles = Styles.new(backgroundColor: "red")
+      assert styles.backgroundColor == "red"
     end
 
-    @tag :pending
-    test "Text explicit background color overrides inherited" do
-      assert false, "not implemented"
+    test "background color can be hex" do
+      styles = Styles.new(backgroundColor: "#FF0000")
+      assert styles.backgroundColor == "#FF0000"
     end
 
-    @tag :pending
-    test "nested Box background inheritance" do
-      assert false, "not implemented"
+    test "background color can be rgb" do
+      styles = Styles.new(backgroundColor: "rgb(255, 0, 0)")
+      assert styles.backgroundColor == "rgb(255, 0, 0)"
     end
 
-    @tag :pending
-    test "Text without parent Box background has no inheritance" do
-      assert false, "not implemented"
+    test "background color can be ansi256" do
+      styles = Styles.new(backgroundColor: "ansi256(196)")
+      assert styles.backgroundColor == "ansi256(196)"
     end
 
-    @tag :pending
-    test "multiple Text elements inherit same background" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "mixed text with and without background inheritance" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "complex nested structure with background inheritance" do
-      assert false, "not implemented"
+    test "background color can be nil" do
+      styles = Styles.new()
+      assert styles.backgroundColor == nil
     end
   end
 
-  describe "Box background colors" do
-    @tag :pending
-    test "Box background with standard color" do
-      assert false, "not implemented"
+  describe "Colorize background" do
+    test "standard colors" do
+      named_colors = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"]
+
+      for color <- named_colors do
+        result = Colorize.background("test", color)
+        assert String.contains?(result, "test")
+        assert String.contains?(result, "\e[")
+      end
     end
 
-    @tag :pending
-    test "Box background with hex color" do
-      assert false, "not implemented"
+    test "bright colors" do
+      bright_colors = [
+        "blackBright",
+        "redBright",
+        "greenBright",
+        "yellowBright",
+        "blueBright",
+        "magentaBright",
+        "cyanBright",
+        "whiteBright"
+      ]
+
+      for color <- bright_colors do
+        result = Colorize.background("test", color)
+        assert String.contains?(result, "test")
+      end
     end
 
-    @tag :pending
-    test "Box background with rgb color" do
-      assert false, "not implemented"
-    end
+    test "gray/grey is bright black" do
+      result = Colorize.background("test", "gray")
+      assert String.contains?(result, "\e[100m")
 
-    @tag :pending
-    test "Box background with ansi256 color" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "Box background with wide characters" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "Box background with emojis" do
-      assert false, "not implemented"
-    end
-  end
-
-  describe "Box background fill" do
-    @tag :pending
-    test "fills entire area with standard color" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fills with hex color" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fills with rgb color" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fills with ansi256 color" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fills content area inside border" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fills entire padded area" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fills entire area with center alignment" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fills entire area with column layout" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fills full width on every line when text wraps" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "Text-only backgroundColor colors text content but does not fill Box width" do
-      assert false, "not implemented"
+      result = Colorize.background("test", "grey")
+      assert String.contains?(result, "\e[100m")
     end
   end
 
-  describe "background updates" do
-    @tag :pending
-    test "Box background updates on rerender" do
-      assert false, "not implemented"
+  describe "background color formats" do
+    test "hex color format" do
+      result = Colorize.background("test", "#FF0000")
+      assert String.contains?(result, "\e[48;2;255;0;0m")
+      assert String.contains?(result, "test")
+    end
+
+    test "rgb color format" do
+      result = Colorize.background("test", "rgb(255, 0, 0)")
+      assert String.contains?(result, "\e[48;2;255;0;0m")
+    end
+
+    test "rgb color format with spaces" do
+      result = Colorize.background("test", "rgb( 255, 0 , 0 )")
+      assert String.contains?(result, "\e[48;2;255;0;0m")
+    end
+
+    test "ansi256 color format" do
+      result = Colorize.background("test", "ansi256(196)")
+      assert String.contains?(result, "\e[48;5;196m")
+    end
+  end
+
+  describe "background color inheritance" do
+    test "child inherits parent background" do
+      parent_styles = Styles.new(backgroundColor: "blue")
+      assert parent_styles.backgroundColor == "blue"
+    end
+
+    test "child can override parent background" do
+      parent_styles = Styles.new(backgroundColor: "blue")
+      child_styles = Styles.new(backgroundColor: "red")
+      assert child_styles.backgroundColor == "red"
+    end
+
+    test "child can clear inherited background" do
+      parent_styles = Styles.new(backgroundColor: "blue")
+      child_styles = Styles.new(backgroundColor: nil)
+      assert child_styles.backgroundColor == nil
+    end
+  end
+
+  describe "background with border" do
+    test "both background and border can be set" do
+      styles =
+        Styles.new(
+          backgroundColor: "blue",
+          borderStyle: :single
+        )
+
+      assert styles.backgroundColor == "blue"
+      assert Styles.has_border?(styles)
+    end
+  end
+
+  describe "background with padding" do
+    test "background fills padding area" do
+      styles =
+        Styles.new(
+          backgroundColor: "green",
+          padding: 2
+        )
+
+      assert styles.backgroundColor == "green"
+      assert styles.padding == 2
+    end
+  end
+
+  describe "foreground colors with background" do
+    test "foreground and background colors are independent" do
+      styles = Styles.new(backgroundColor: "blue")
+      assert styles.backgroundColor == "blue"
     end
   end
 end

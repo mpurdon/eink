@@ -1,302 +1,404 @@
 defmodule Eink.Input.InputParserTest do
   use ExUnit.Case, async: true
 
+  alias Eink.Input.InputParser
+
   describe "basic parsing" do
-    @tag :pending
     test "passes through plain text chunks" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "hello")
+      assert events == ["hello"]
     end
 
-    @tag :pending
     test "keeps plain text and control sequences separate" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "hello\x1B[Aworld")
+      assert events == ["hello", "\x1B[A", "world"]
     end
 
-    @tag :pending
     test "parses multiple standard CSI keys in one chunk" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B[A\x1B[B\x1B[C")
+      assert events == ["\x1B[A", "\x1B[B", "\x1B[C"]
     end
 
-    @tag :pending
     test "parses CSI sequences with parameters" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B[1;5A\x1B[5~\x1B[6~")
+      assert events == ["\x1B[1;5A", "\x1B[5~", "\x1B[6~"]
     end
 
-    @tag :pending
     test "parses kitty protocol sequence as one key event" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B[97;1u")
+      assert events == ["\x1B[97;1u"]
     end
 
-    @tag :pending
     test "parses SS3 sequences as one key event" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1BOP")
+      assert events == ["\x1BOP"]
     end
 
-    @tag :pending
     test "does not consume following escape as SS3 final byte" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1BO\x1B[A")
+      assert events == ["\x1BO", "\x1B[A"]
     end
 
-    @tag :pending
     test "parses meta+CSI sequence with double escape" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B\x1B[A")
+      assert events == ["\x1B\x1B[A"]
     end
 
-    @tag :pending
     test "parses escaped printable code points" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1Ba")
+      assert events == ["\x1Ba"]
     end
 
-    @tag :pending
     test "parses escaped supplementary code points" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B😀")
+      assert events == ["\x1B😀"]
     end
   end
 
   describe "legacy sequences" do
-    @tag :pending
     test "preserves legacy ESC[[... sequences in a mixed chunk" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B[[A\x1B[B")
+      assert events == ["\x1B[[A", "\x1B[B"]
     end
 
-    @tag :pending
     test "preserves legacy ESC[[... sequences across chunks" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, events1} = InputParser.push(parser, "\x1B[[")
+      {parser, events2} = InputParser.push(parser, "A")
+      {parser, events3} = InputParser.push(parser, "\x1B[B")
+      assert events1 == []
+      assert events2 == ["\x1B[[A"]
+      assert events3 == ["\x1B[B"]
     end
 
-    @tag :pending
     test "parses legacy and standard CSI sequences mixed together" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B[[A\x1B[B\x1B[[5~")
+      assert events == ["\x1B[[A", "\x1B[B", "\x1B[[5~"]
     end
   end
 
   describe "pending state" do
-    @tag :pending
     test "holds incomplete CSI sequence until final byte arrives" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, events1} = InputParser.push(parser, "\x1B[")
+      assert events1 == []
+      assert InputParser.has_pending_escape?(parser)
+      {parser, events2} = InputParser.push(parser, "A")
+      assert events2 == ["\x1B[A"]
+      refute InputParser.has_pending_escape?(parser)
     end
 
-    @tag :pending
     test "holds incomplete legacy ESC[[... sequence until final byte" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, events1} = InputParser.push(parser, "\x1B[[")
+      assert events1 == []
+      {parser, events2} = InputParser.push(parser, "A")
+      assert events2 == ["\x1B[[A"]
     end
 
-    @tag :pending
     test "holds incomplete SS3 sequence until final byte arrives" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, events1} = InputParser.push(parser, "\x1BO")
+      assert events1 == []
+      {parser, events2} = InputParser.push(parser, "P")
+      assert events2 == ["\x1BOP"]
     end
 
-    @tag :pending
     test "holds incomplete double-escape CSI sequence until final byte" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, events1} = InputParser.push(parser, "\x1B\x1B[")
+      assert events1 == []
+      {parser, events2} = InputParser.push(parser, "A")
+      assert events2 == ["\x1B\x1B[A"]
     end
 
-    @tag :pending
     test "keeps pending plain escape and can flush it" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, events1} = InputParser.push(parser, "\x1B")
+      assert events1 == []
+      assert InputParser.has_pending_escape?(parser)
+      {parser, flushed} = InputParser.flush_pending_escape(parser)
+      assert flushed == "\x1B"
+      refute InputParser.has_pending_escape?(parser)
     end
 
-    @tag :pending
     test "flushes pending CSI prefix as literal input" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, events1} = InputParser.push(parser, "\x1B[")
+      assert events1 == []
+      {parser, flushed} = InputParser.flush_pending_escape(parser)
+      assert flushed == "\x1B["
     end
 
-    @tag :pending
     test "reset clears pending input state" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, _events} = InputParser.push(parser, "\x1B[")
+      parser = InputParser.reset(parser)
+      refute InputParser.has_pending_escape?(parser)
     end
   end
 
   describe "edge cases" do
-    @tag :pending
     test "treats invalid CSI continuation as escaped code point plus plain text" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B[\n")
+      assert events == ["\x1B[", "\n"]
     end
 
-    @tag :pending
     test "parses mixed text and many key events in one read" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "a\x1B[Ab\x1B[Bc")
+      assert events == ["a", "\x1B[A", "b", "\x1B[B", "c"]
     end
 
-    @tag :pending
     test "flushes pending SS3 prefix as literal input" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, events} = InputParser.push(parser, "\x1BO")
+      assert events == []
+      {parser, flushed} = InputParser.flush_pending_escape(parser)
+      assert flushed == "\x1BO"
     end
 
-    @tag :pending
     test "flushes pending legacy CSI prefix as literal input" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, events} = InputParser.push(parser, "\x1B[[")
+      assert events == []
+      {parser, flushed} = InputParser.flush_pending_escape(parser)
+      assert flushed == "\x1B[["
     end
 
-    @tag :pending
     test "parses meta+SS3 sequence with double escape" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B\x1BOP")
+      assert events == ["\x1B\x1BOP"]
     end
 
-    @tag :pending
     test "holds incomplete double-escape SS3 sequence until final byte" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, events1} = InputParser.push(parser, "\x1B\x1BO")
+      assert events1 == []
+      {parser, events2} = InputParser.push(parser, "P")
+      assert events2 == ["\x1B\x1BOP"]
     end
 
-    @tag :pending
     test "emits double escape as single event for non-control character" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B\x1Ba")
+      assert events == ["\x1B\x1B", "a"]
     end
 
-    @tag :pending
     test "empty chunk produces no events" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "")
+      assert events == []
     end
 
-    @tag :pending
     test "empty chunk does not disturb pending state" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, _events} = InputParser.push(parser, "\x1B[")
+      {parser, events} = InputParser.push(parser, "")
+      assert events == []
+      assert InputParser.has_pending_escape?(parser)
     end
 
-    @tag :pending
     test "plain text followed by incomplete escape holds escape as pending" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, events} = InputParser.push(parser, "hello\x1B")
+      assert events == ["hello"]
+      assert InputParser.has_pending_escape?(parser)
     end
   end
 
   describe "delete/backspace splitting" do
-    @tag :pending
     test "splits batched delete characters into individual events" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x7F\x7F\x7F")
+      assert events == ["\x7F", "\x7F", "\x7F"]
     end
 
-    @tag :pending
     test "splits batched backspace characters into individual events" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x08\x08\x08")
+      assert events == ["\x08", "\x08", "\x08"]
     end
 
-    @tag :pending
     test "splits mixed delete and backspace characters" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x7F\x08\x7F")
+      assert events == ["\x7F", "\x08", "\x7F"]
     end
 
-    @tag :pending
     test "splits mixed printable text and delete characters" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "abc\x7Fdef")
+      assert events == ["abc", "\x7F", "def"]
     end
 
-    @tag :pending
     test "single delete character preserved as individual event" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x7F")
+      assert events == ["\x7F"]
     end
 
-    @tag :pending
     test "single backspace character preserved as individual event" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x08")
+      assert events == ["\x08"]
     end
 
-    @tag :pending
     test "splits trailing delete from text" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "hello\x7F")
+      assert events == ["hello", "\x7F"]
     end
 
-    @tag :pending
     test "splits delete characters before escape sequences" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x7F\x7F\x1B[A")
+      assert events == ["\x7F", "\x7F", "\x1B[A"]
     end
 
-    @tag :pending
     test "splits delete characters after escape sequences" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B[A\x7F\x7F")
+      assert events == ["\x1B[A", "\x7F", "\x7F"]
     end
 
-    @tag :pending
     test "splits delete characters between escape sequences" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B[A\x7F\x7F\x1B[B")
+      assert events == ["\x1B[A", "\x7F", "\x7F", "\x1B[B"]
     end
 
-    @tag :pending
     test "splits backspace characters around escape sequences" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x08\x1B[A\x08")
+      assert events == ["\x08", "\x1B[A", "\x08"]
     end
 
-    @tag :pending
     test "splits interleaved text and delete characters" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "a\x7Fb\x7Fc\x7Fd")
+      assert events == ["a", "\x7F", "b", "\x7F", "c", "\x7F", "d"]
     end
 
-    @tag :pending
     test "does not split pasted carriage return from text" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "hello\rworld")
+      assert events == ["hello\rworld"]
     end
 
-    @tag :pending
     test "does not split pasted tab from text" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "hello\tworld")
+      assert events == ["hello\tworld"]
     end
   end
 
   describe "multi-chunk assembly" do
-    @tag :pending
     test "assembles CSI sequence from single-byte chunks" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, e1} = InputParser.push(parser, "\x1B")
+      {parser, e2} = InputParser.push(parser, "[")
+      {parser, e3} = InputParser.push(parser, "A")
+      assert e1 == []
+      assert e2 == []
+      assert e3 == ["\x1B[A"]
     end
   end
 
   describe "bracketed paste" do
-    @tag :pending
     test "emits paste event for bracketed paste sequence" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B[200~hello world\x1B[201~")
+      assert events == [%{paste: "hello world"}]
     end
 
-    @tag :pending
     test "emits paste event for multiline bracketed paste" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B[200~line1\nline2\nline3\x1B[201~")
+      assert events == [%{paste: "line1\nline2\nline3"}]
     end
 
-    @tag :pending
     test "paste content with escape sequences is delivered verbatim" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B[200~\x1B[31mred\x1B[0m\x1B[201~")
+      assert events == [%{paste: "\x1B[31mred\x1B[0m"}]
     end
 
-    @tag :pending
     test "emits normal events before and after bracketed paste" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "before\x1B[200~paste\x1B[201~after")
+      assert events == ["before", %{paste: "paste"}, "after"]
     end
 
-    @tag :pending
     test "emits multiple paste events in one chunk" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B[200~a\x1B[201~\x1B[200~b\x1B[201~")
+      assert events == [%{paste: "a"}, %{paste: "b"}]
     end
 
-    @tag :pending
     test "holds incomplete bracketed paste as pending" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, events} = InputParser.push(parser, "\x1B[200~hello")
+      assert events == []
+      assert InputParser.has_pending_escape?(parser) == false
+      {parser, events} = InputParser.push(parser, " world\x1B[201~")
+      assert events == [%{paste: "hello world"}]
     end
 
-    @tag :pending
     test "assembles bracketed paste from chunk-by-chunk delivery" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, e1} = InputParser.push(parser, "\x1B[2")
+      {parser, e2} = InputParser.push(parser, "00~he")
+      {parser, e3} = InputParser.push(parser, "llo\x1B[201~")
+      assert e1 == []
+      assert e2 == []
+      assert e3 == [%{paste: "hello"}]
     end
 
-    @tag :pending
     test "emits empty paste for adjacent paste markers" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B[200~\x1B[201~")
+      assert events == [%{paste: ""}]
     end
 
-    @tag :pending
     test "handles pasteStart split before the tilde" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, e1} = InputParser.push(parser, "\x1B[200")
+      {parser, e2} = InputParser.push(parser, "~text\x1B[201~")
+      assert e1 == []
+      assert e2 == [%{paste: "text"}]
     end
 
-    @tag :pending
     test "hasPendingEscape returns true for length-3 pasteStart prefix" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, _events} = InputParser.push(parser, "\x1B[2")
+      assert InputParser.has_pending_escape?(parser)
     end
 
-    @tag :pending
     test "hasPendingEscape returns true for length-4 pasteStart prefix" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {parser, _events} = InputParser.push(parser, "\x1B[20")
+      assert InputParser.has_pending_escape?(parser)
     end
 
-    @tag :pending
     test "paste event delivers delete and backspace verbatim without splitting" do
-      assert false, "not implemented"
+      parser = InputParser.new()
+      {_parser, events} = InputParser.push(parser, "\x1B[200~\x7F\x08\x7F\x1B[201~")
+      assert events == [%{paste: "\x7F\x08\x7F"}]
     end
   end
 end

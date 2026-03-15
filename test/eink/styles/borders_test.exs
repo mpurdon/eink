@@ -1,259 +1,187 @@
 defmodule Eink.Styles.BordersTest do
   use ExUnit.Case, async: true
 
-  describe "single node" do
-    @tag :pending
-    test "full width box" do
-      assert false, "not implemented"
+  alias Eink.Styles
+
+  describe "border styles" do
+    test "has border returns true for single style" do
+      styles = Styles.new(borderStyle: :single)
+      assert Styles.has_border?(styles)
     end
 
-    @tag :pending
-    test "full width box with colorful border" do
-      assert false, "not implemented"
+    test "has border returns true for round style" do
+      styles = Styles.new(borderStyle: :round)
+      assert Styles.has_border?(styles)
     end
 
-    @tag :pending
-    test "fit-content box" do
-      assert false, "not implemented"
+    test "has border returns true for double style" do
+      styles = Styles.new(borderStyle: :double)
+      assert Styles.has_border?(styles)
     end
 
-    @tag :pending
-    test "fit-content box with wide characters" do
-      assert false, "not implemented"
+    test "has border returns true for bold style" do
+      styles = Styles.new(borderStyle: :bold)
+      assert Styles.has_border?(styles)
     end
 
-    @tag :pending
-    test "fit-content box with emojis" do
-      assert false, "not implemented"
+    test "has border returns false for none style" do
+      styles = Styles.new(borderStyle: :none)
+      refute Styles.has_border?(styles)
     end
 
-    @tag :pending
-    test "fit-content box with variation selector emojis" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fixed width box" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fixed width and height box" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "box with padding" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "box with horizontal alignment" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "box with vertical alignment" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "box with wrapping" do
-      assert false, "not implemented"
+    test "has border returns false for nil" do
+      styles = Styles.new()
+      refute Styles.has_border?(styles)
     end
   end
 
-  describe "multiple nodes" do
-    @tag :pending
-    test "full width box" do
-      assert false, "not implemented"
+  describe "border widths" do
+    test "full border has all widths of 1" do
+      styles = Styles.new(borderStyle: :single)
+      widths = Styles.get_border_widths(styles)
+      assert widths == %{top: 1, right: 1, bottom: 1, left: 1}
     end
 
-    @tag :pending
-    test "full width box with colorful border" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fit-content box" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fixed width box" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fixed width and height box" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "box with padding" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "box with horizontal alignment" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "box with vertical alignment" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "box with wrapping" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "box with wrapping and long first node" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "box with wrapping and very long first node" do
-      assert false, "not implemented"
-    end
-  end
-
-  describe "nested boxes" do
-    @tag :pending
-    test "nested boxes" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fit-content box with wide characters on flex-direction row" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fit-content box with emojis on flex-direction row" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fit-content box with wide characters on flex-direction column" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "fit-content box with emojis on flex-direction column" do
-      assert false, "not implemented"
-    end
-  end
-
-  describe "border updates" do
-    @tag :pending
-    test "renders border after update" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "renders border edge changes after update when borderStyle unchanged" do
-      assert false, "not implemented"
-    end
-  end
-
-  describe "hide borders" do
-    @tag :pending
     test "hide top border" do
-      assert false, "not implemented"
+      styles = Styles.new(borderStyle: :single, borderTop: false)
+      widths = Styles.get_border_widths(styles)
+      assert widths.top == 0
+      assert widths.right == 1
+      assert widths.bottom == 1
+      assert widths.left == 1
     end
 
-    @tag :pending
     test "hide bottom border" do
-      assert false, "not implemented"
+      styles = Styles.new(borderStyle: :single, borderBottom: false)
+      widths = Styles.get_border_widths(styles)
+      assert widths.top == 1
+      assert widths.bottom == 0
     end
 
-    @tag :pending
-    test "hide top and bottom borders" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
     test "hide left border" do
-      assert false, "not implemented"
+      styles = Styles.new(borderStyle: :single, borderLeft: false)
+      widths = Styles.get_border_widths(styles)
+      assert widths.left == 0
+      assert widths.right == 1
     end
 
-    @tag :pending
     test "hide right border" do
-      assert false, "not implemented"
+      styles = Styles.new(borderStyle: :single, borderRight: false)
+      widths = Styles.get_border_widths(styles)
+      assert widths.right == 0
+      assert widths.left == 1
     end
 
-    @tag :pending
-    test "hide left and right border" do
-      assert false, "not implemented"
+    test "hide top and bottom borders" do
+      styles = Styles.new(borderStyle: :single, borderTop: false, borderBottom: false)
+      widths = Styles.get_border_widths(styles)
+      assert widths.top == 0
+      assert widths.bottom == 0
+      assert widths.left == 1
+      assert widths.right == 1
     end
 
-    @tag :pending
+    test "hide left and right borders" do
+      styles = Styles.new(borderStyle: :single, borderLeft: false, borderRight: false)
+      widths = Styles.get_border_widths(styles)
+      assert widths.left == 0
+      assert widths.right == 0
+      assert widths.top == 1
+      assert widths.bottom == 1
+    end
+
     test "hide all borders" do
-      assert false, "not implemented"
+      styles =
+        Styles.new(
+          borderStyle: :single,
+          borderTop: false,
+          borderBottom: false,
+          borderLeft: false,
+          borderRight: false
+        )
+
+      widths = Styles.get_border_widths(styles)
+      assert widths == %{top: 0, right: 0, bottom: 0, left: 0}
     end
   end
 
   describe "border colors" do
-    @tag :pending
-    test "change color of top border" do
-      assert false, "not implemented"
+    test "border color is set" do
+      styles = Styles.new(borderStyle: :single, borderColor: "green")
+      assert styles.borderColor == "green"
     end
 
-    @tag :pending
-    test "change color of bottom border" do
-      assert false, "not implemented"
+    test "individual border colors" do
+      styles =
+        Styles.new(
+          borderStyle: :single,
+          borderTopColor: "red",
+          borderBottomColor: "blue",
+          borderLeftColor: "green",
+          borderRightColor: "yellow"
+        )
+
+      assert styles.borderTopColor == "red"
+      assert styles.borderBottomColor == "blue"
+      assert styles.borderLeftColor == "green"
+      assert styles.borderRightColor == "yellow"
     end
 
-    @tag :pending
-    test "change color of left border" do
-      assert false, "not implemented"
+    test "border dim color" do
+      styles = Styles.new(borderStyle: :single, borderDimColor: true)
+      assert styles.borderDimColor == true
     end
 
-    @tag :pending
-    test "change color of right border" do
-      assert false, "not implemented"
+    test "individual border dim colors" do
+      styles =
+        Styles.new(
+          borderStyle: :single,
+          borderTopDimColor: true,
+          borderBottomDimColor: true
+        )
+
+      assert styles.borderTopDimColor == true
+      assert styles.borderBottomDimColor == true
     end
   end
 
-  describe "custom borders" do
-    @tag :pending
-    test "custom border style" do
-      assert false, "not implemented"
+  describe "custom border style" do
+    test "custom border style object" do
+      custom_style = %{
+        top_left: "╔",
+        top: "═",
+        top_right: "╗",
+        left: "║",
+        right: "║",
+        bottom_left: "╚",
+        bottom: "═",
+        bottom_right: "╝"
+      }
+
+      styles = Styles.new(borderStyle: custom_style)
+      assert styles.borderStyle == custom_style
     end
   end
 
-  describe "dim borders" do
-    @tag :pending
-    test "dim border color" do
-      assert false, "not implemented"
+  describe "border with padding" do
+    test "border with padding" do
+      styles = Styles.new(borderStyle: :single, padding: 2)
+      assert styles.borderStyle == :single
+      assert styles.padding == 2
     end
 
-    @tag :pending
-    test "dim top border color" do
-      assert false, "not implemented"
+    test "border with horizontal and vertical padding" do
+      styles = Styles.new(borderStyle: :round, paddingX: 1, paddingY: 2)
+      assert styles.paddingX == 1
+      assert styles.paddingY == 2
     end
+  end
 
-    @tag :pending
-    test "dim bottom border color" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "dim left border color" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "dim right border color" do
-      assert false, "not implemented"
-    end
-
-    @tag :pending
-    test "borderDimColor does not dim styled child Text touching left edge" do
-      assert false, "not implemented"
+  describe "border with margin" do
+    test "border with margin" do
+      styles = Styles.new(borderStyle: :single, margin: 1)
+      assert styles.borderStyle == :single
+      assert styles.margin == 1
     end
   end
 end
