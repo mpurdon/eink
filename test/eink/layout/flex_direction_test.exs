@@ -1,28 +1,65 @@
 defmodule Eink.Layout.FlexDirectionTest do
   use ExUnit.Case, async: true
 
-  @tag :pending
+  import Eink.Components
+
   test "direction row" do
-    assert false, "not implemented"
+    {box_elem, _bg} =
+      box(
+        [flex_direction: :row],
+        text([], "A"),
+        text([], "B")
+      )
+
+    output = Eink.TestSupport.Renderer.render_to_string(box_elem)
+    assert output == "AB"
   end
 
-  @tag :pending
   test "direction row reverse" do
-    assert false, "not implemented"
+    {box_elem, _bg} =
+      box(
+        [flex_direction: :row_reverse, width: 4],
+        text([], "A"),
+        text([], "B")
+      )
+
+    output = Eink.TestSupport.Renderer.render_to_string(box_elem)
+    assert output == "  BA"
   end
 
-  @tag :pending
   test "direction column" do
-    assert false, "not implemented"
+    {box_elem, _bg} =
+      box(
+        [flex_direction: :column],
+        text([], "A"),
+        text([], "B")
+      )
+
+    output = Eink.TestSupport.Renderer.render_to_string(box_elem)
+    assert output == "A\nB"
   end
 
-  @tag :pending
   test "direction column reverse" do
-    assert false, "not implemented"
+    {box_elem, _bg} =
+      box(
+        [flex_direction: :column_reverse, height: 4],
+        text([], "A"),
+        text([], "B")
+      )
+
+    output = Eink.TestSupport.Renderer.render_to_string(box_elem)
+    assert output == "\n\nB\nA"
   end
 
-  @tag :pending
   test "does not squash text nodes when column direction is applied" do
-    assert false, "not implemented"
+    {box_elem, _bg} =
+      box(
+        [flex_direction: :column],
+        text([], "A"),
+        text([], "B")
+      )
+
+    output = Eink.TestSupport.Renderer.render_to_string(box_elem)
+    assert output == "A\nB"
   end
 end

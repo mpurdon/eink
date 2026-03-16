@@ -66,13 +66,39 @@ defmodule Eink.Components.Text do
   If children is nil or empty, returns nil.
   """
   @spec text(text_opts(), [term()] | (-> [term()]) | nil) :: DOMElement.t() | nil
-  def text(opts \\ [], children \\ [])
+
+  def text(opts \\ [])
+
+  def text(opts) when is_list(opts) do
+    text(opts, [])
+  end
+
+  def text(opts, child1)
+      when is_list(opts) and not is_list(child1) and not is_function(child1, 0) do
+    text(opts, [child1])
+  end
+
+  def text(opts, child1, child2) when is_list(opts) and not is_list(child1) do
+    text(opts, [child1, child2])
+  end
+
+  def text(opts, child1, child2, child3) when is_list(opts) and not is_list(child1) do
+    text(opts, [child1, child2, child3])
+  end
+
+  def text(opts, child1, child2, child3, child4) when is_list(opts) and not is_list(child1) do
+    text(opts, [child1, child2, child3, child4])
+  end
 
   def text(_opts, nil), do: nil
   def text(_opts, []), do: nil
 
   def text(opts, children) when is_function(children, 0) do
     text(opts, children.())
+  end
+
+  def text(opts, children) when is_list(opts) and not is_list(children) do
+    text(opts, [children])
   end
 
   def text(opts, children) when is_list(opts) do

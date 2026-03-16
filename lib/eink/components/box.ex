@@ -169,17 +169,52 @@ defmodule Eink.Components.Box do
   @doc """
   Creates a Box component.
 
-  Children can be a list of components/strings or a function returning children.
+  Children can be:
+  - A list of components/strings
+  - A function returning children
+  - Variadic arguments: `box([width: 6], child1, child2, ...)`
+
   Returns `{element, background_color}` where `background_color` may be nil.
   """
-  @spec box(box_opts(), [term()] | (-> [term()])) :: {DOMElement.t(), String.t() | nil}
-  def box(opts \\ [], children \\ [])
+  @spec box(keyword(), [term()] | (-> [term()])) :: {DOMElement.t(), String.t() | nil}
 
-  def box(opts, children) when is_function(children, 0) do
+  def box(opts \\ [])
+
+  def box(opts) when is_list(opts) do
+    box(opts, [])
+  end
+
+  def box(opts, child1)
+      when is_list(opts) and not is_list(child1) and not is_function(child1, 0) do
+    box(opts, [child1])
+  end
+
+  def box(opts, child1, child2) when is_list(opts) and not is_list(child1) do
+    box(opts, [child1, child2])
+  end
+
+  def box(opts, child1, child2, child3) when is_list(opts) and not is_list(child1) do
+    box(opts, [child1, child2, child3])
+  end
+
+  def box(opts, child1, child2, child3, child4) when is_list(opts) and not is_list(child1) do
+    box(opts, [child1, child2, child3, child4])
+  end
+
+  def box(opts, child1, child2, child3, child4, child5)
+      when is_list(opts) and not is_list(child1) do
+    box(opts, [child1, child2, child3, child4, child5])
+  end
+
+  def box(opts, children) when is_list(opts) and is_function(children, 0) do
     box(opts, children.())
   end
 
-  def box(opts, children) when is_list(opts) do
+  def box(opts, children) when is_list(opts) and not is_list(children) do
+    box(opts, [children])
+  end
+
+  def box(opts, children) when is_list(opts) and is_list(children) do
     {aria_opts, style_opts} = split_opts(opts)
 
     defaults = %{

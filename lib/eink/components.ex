@@ -51,16 +51,67 @@ defmodule Eink.Components do
   @doc """
   Creates a Box component - the essential layout container.
 
+  Supports variadic children: `box([width: 6], child1, child2, child3)`
+
   See `Eink.Components.Box` for full documentation.
   """
-  defdelegate box(opts \\ [], children \\ []), to: Box
+  def box(opts \\ [])
+
+  def box(opts) when is_list(opts), do: Box.box(opts)
+
+  def box(opts, child1)
+      when is_list(opts) and not is_list(child1) and not is_function(child1, 0) do
+    Box.box(opts, [child1])
+  end
+
+  def box(opts, child1, child2) when is_list(opts) and not is_list(child1) do
+    Box.box(opts, [child1, child2])
+  end
+
+  def box(opts, child1, child2, child3) when is_list(opts) and not is_list(child1) do
+    Box.box(opts, [child1, child2, child3])
+  end
+
+  def box(opts, child1, child2, child3, child4) when is_list(opts) and not is_list(child1) do
+    Box.box(opts, [child1, child2, child3, child4])
+  end
+
+  def box(opts, child1, child2, child3, child4, child5)
+      when is_list(opts) and not is_list(child1) do
+    Box.box(opts, [child1, child2, child3, child4, child5])
+  end
+
+  def box(opts, children) when is_list(opts), do: Box.box(opts, children)
 
   @doc """
   Creates a Text component for styled text output.
 
+  Supports variadic children: `text([color: "red"], "Hello", " ", "World")`
+
   See `Eink.Components.Text` for full documentation.
   """
-  defdelegate text(opts \\ [], children \\ []), to: Text
+  def text(opts \\ [])
+
+  def text(opts) when is_list(opts), do: Text.text(opts)
+
+  def text(opts, child1)
+      when is_list(opts) and not is_list(child1) and not is_function(child1, 0) do
+    Text.text(opts, [child1])
+  end
+
+  def text(opts, child1, child2) when is_list(opts) and not is_list(child1) do
+    Text.text(opts, [child1, child2])
+  end
+
+  def text(opts, child1, child2, child3) when is_list(opts) and not is_list(child1) do
+    Text.text(opts, [child1, child2, child3])
+  end
+
+  def text(opts, child1, child2, child3, child4) when is_list(opts) and not is_list(child1) do
+    Text.text(opts, [child1, child2, child3, child4])
+  end
+
+  def text(opts, children) when is_list(opts), do: Text.text(opts, children)
 
   @doc """
   Creates a Static component for permanently rendered output.
