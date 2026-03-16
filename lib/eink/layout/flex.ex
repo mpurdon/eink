@@ -68,7 +68,18 @@ defmodule Eink.Layout.Flex do
          available_height,
          parent_pos
        ) do
-    initial_layout = compute_initial_layout(element, available_width, available_height)
+    # Check if this is a flex item with computed size from parent
+    computed_width = get_computed_width(element)
+    computed_height = get_computed_height(element)
+
+    initial_layout =
+      compute_initial_layout(
+        element,
+        available_width,
+        available_height,
+        computed_width,
+        computed_height
+      )
 
     layout = compute_borders(element.style, initial_layout)
     layout = compute_padding(element.style, layout)
@@ -115,15 +126,19 @@ defmodule Eink.Layout.Flex do
         layout
       end
 
-    final_layout = %{final_layout | left: parent_pos.left + x, top: parent_pos.top + y}
+    final_layout = %{
+      final_layout
+      | left: trunc(parent_pos.left + x),
+        top: trunc(parent_pos.top + y)
+    }
 
     %{element | yoga_node: final_layout, child_nodes: children}
   end
 
   defp do_calculate_layout(%TextNode{} = node, x, y, _w, _h, parent_pos) do
     layout = %{
-      left: parent_pos.left + x,
-      top: parent_pos.top + y,
+      left: trunc(parent_pos.left + x),
+      top: trunc(parent_pos.top + y),
       width: MeasureText.measure_width(node.node_value),
       height: count_lines(node.node_value)
     }
@@ -131,17 +146,50 @@ defmodule Eink.Layout.Flex do
     %{node | yoga_node: layout}
   end
 
-  defp compute_initial_layout(%DOMElement{} = element, available_width, available_height) do
+  defp put_computed_dimensions(%DOMElement{yoga_node: yoga_node} = element, width, height) do
+    layout =
+      case yoga_node do
+        %{} = map -> map
+        _ -> %{}
+      end
+
+    layout = Map.put(layout, :computed_width, width)
+    layout = if height, do: Map.put(layout, :computed_height, height), else: layout
+    %{element | yoga_node: layout}
+  end
+
+  defp put_computed_dimensions(element, _, _), do: element
+
+  defp compute_initial_layout(
+         %DOMElement{} = element,
+         available_width,
+         available_height,
+         computed_width,
+         computed_height
+       ) do
     style = element.style
-    width = resolve_dimension(style.width, available_width) || measure_content_width(element)
-    height = resolve_dimension(style.height, available_height) || 0
+
+    # Use computed width from flex layout if available
+    width =
+      cond do
+        computed_width != nil -> computed_width
+        true -> resolve_dimension(style.width, available_width) || measure_content_width(element)
+      end
+
+    height =
+      cond do
+        computed_height != nil -> computed_height
+        true -> resolve_dimension(style.height, available_height) || 0
+      end
+
+    # DEBUG: IO.puts("compute_initial_layout: computed_width=#{inspect(computed_width)}, width=#{width}")
 
     width = resolve_min_max(width, style.minWidth, style.maxWidth, available_width)
     height = resolve_min_max(height, style.minHeight, style.maxHeight, available_height)
 
     default_layout()
-    |> Map.put(:width, width)
-    |> Map.put(:height, height)
+    |> Map.put(:width, trunc(width))
+    |> Map.put(:height, trunc(height))
     |> Map.put(:display, style.display || :flex)
   end
 
@@ -241,6 +289,11 @@ defmodule Eink.Layout.Flex do
     gap = style.gap || 0
     column_gap = style.columnGap || gap
     row_gap = style.rowGap || gap
+    justify_content = style.justifyContent || :flex_start
+    align_items = style.alignItems || :stretch
+
+    is_row = direction in [:row, :row_reverse]
+    gap_size = if is_row, do: column_gap, else: row_gap
 
     children_list =
       if direction in [:row_reverse, :column_reverse] do
@@ -249,38 +302,323 @@ defmodule Eink.Layout.Flex do
         children
       end
 
-    {layout_children_result, _pos} =
-      Enum.map_reduce(children_list, {x, y}, fn child, {cx, cy} ->
-        laid_out_child = do_calculate_layout(child, cx, cy, width, height, parent_pos)
-
-        child_size =
-          case child do
-            %TextNode{node_value: text} ->
-              {MeasureText.measure_width(text), count_lines(text)}
-
-            %DOMElement{yoga_node: layout} when is_map(layout) ->
-              {layout.width, layout.height}
-
-            _ ->
-              {0, 0}
-          end
-
-        {new_cx, new_cy} =
-          case direction do
-            d when d in [:row, :row_reverse] ->
-              {cx + elem(child_size, 0) + column_gap, cy}
-
-            d when d in [:column, :column_reverse] ->
-              {cx, cy + elem(child_size, 1) + row_gap}
-
-            _ ->
-              {cx + elem(child_size, 0) + column_gap, cy}
-          end
-
-        {laid_out_child, {new_cx, new_cy}}
+    # First pass: calculate base sizes and measure children
+    children_with_base =
+      Enum.map(children_list, fn child ->
+        base_info = calculate_base_size(child, width, height, is_row)
+        {child, base_info}
       end)
 
-    {layout_children_result, {0, 0}}
+    # Calculate flex_grow distribution
+    total_flex_grow =
+      Enum.reduce(children_with_base, 0, fn {_child, info}, acc ->
+        acc + (info.flex_grow || 0)
+      end)
+
+    # Calculate total base size
+    total_base_size =
+      Enum.reduce(children_with_base, 0, fn {_child, info}, acc ->
+        acc + info.base_size
+      end)
+
+    # Calculate available space for flex items
+    main_axis_available = if is_row, do: width, else: height
+    remaining_space = main_axis_available - total_base_size
+    # Account for gaps between children
+    gap_total = max(0, length(children_with_base) - 1) * gap_size
+    remaining_space = remaining_space - gap_total
+
+    # Second pass: calculate final sizes with flex_grow
+    children_with_final =
+      if total_flex_grow > 0 and remaining_space > 0 do
+        Enum.map(children_with_base, fn {child, info} ->
+          flex_size =
+            if info.flex_grow > 0 do
+              remaining_space * info.flex_grow / total_flex_grow
+            else
+              0
+            end
+
+          final_size = info.base_size + flex_size
+          # DEBUG: IO.puts("Child final_size: #{final_size}, flex_size: #{flex_size}")
+          {child, %{info | final_size: final_size}}
+        end)
+      else
+        # No flex_grow or no remaining space - use base sizes
+        Enum.map(children_with_base, fn {child, info} ->
+          {child, %{info | final_size: info.base_size}}
+        end)
+      end
+
+    # Third pass: position children
+    {laid_out_children, _final_pos} =
+      if is_row do
+        position_row_children(
+          children_with_final,
+          x,
+          y,
+          width,
+          height,
+          gap_size,
+          justify_content,
+          align_items,
+          parent_pos,
+          direction
+        )
+      else
+        position_column_children(
+          children_with_final,
+          x,
+          y,
+          width,
+          height,
+          gap_size,
+          justify_content,
+          align_items,
+          parent_pos,
+          direction
+        )
+      end
+
+    {laid_out_children, {0, 0}}
+  end
+
+  defp calculate_base_size(child, width, height, is_row) do
+    case child do
+      %TextNode{node_value: text} ->
+        text_width = MeasureText.measure_width(text)
+        text_height = count_lines(text)
+
+        %{
+          base_size: if(is_row, do: text_width, else: text_height),
+          cross_size: if(is_row, do: text_height, else: text_width),
+          flex_grow: 0,
+          flex_shrink: 1,
+          flex_basis: nil,
+          final_size: nil
+        }
+
+      %DOMElement{style: style} ->
+        content_size = measure_content_size(child)
+        flex_basis = resolve_dimension(style.flexBasis, if(is_row, do: width, else: height))
+        flex_grow = style.flexGrow || 0
+        flex_shrink = style.flexShrink || 1
+
+        base_size =
+          cond do
+            flex_basis != nil and flex_basis > 0 -> flex_basis
+            true -> if(is_row, do: content_size.width, else: content_size.height)
+          end
+
+        %{
+          base_size: base_size,
+          cross_size: if(is_row, do: content_size.height, else: content_size.width),
+          flex_grow: flex_grow,
+          flex_shrink: flex_shrink,
+          flex_basis: flex_basis,
+          final_size: nil
+        }
+    end
+  end
+
+  defp measure_content_size(%DOMElement{child_nodes: children}) do
+    Enum.reduce(children, %{width: 0, height: 0}, fn child, acc ->
+      case child do
+        %TextNode{node_value: text} ->
+          %{
+            width: max(acc.width, MeasureText.measure_width(text)),
+            height: acc.height + count_lines(text)
+          }
+
+        %DOMElement{yoga_node: layout} when is_map(layout) ->
+          %{
+            width: max(acc.width, layout.width),
+            height: acc.height + layout.height
+          }
+
+        _ ->
+          acc
+      end
+    end)
+  end
+
+  defp position_row_children(
+         children_with_final,
+         x,
+         y,
+         width,
+         height,
+         gap_size,
+         justify_content,
+         align_items,
+         parent_pos,
+         direction
+       ) do
+    total_main_size =
+      Enum.reduce(children_with_final, 0, fn {_child, info}, acc ->
+        acc + info.final_size
+      end)
+
+    gap_total = max(0, length(children_with_final) - 1) * gap_size
+    total_size_with_gaps = total_main_size + gap_total
+
+    # Calculate starting position based on justify_content
+    start_x =
+      case justify_content do
+        :flex_end -> x + width - total_size_with_gaps
+        :center -> x + (width - total_size_with_gaps) / 2
+        # flex_start, space_between, space_around, space_evenly handled below
+        _ -> x
+      end
+
+    # Handle space-between, space-around, space_evenly
+    {start_x, extra_gap} =
+      case justify_content do
+        :space_between when length(children_with_final) > 1 ->
+          extra = (width - total_main_size) / (length(children_with_final) - 1)
+          {x, extra}
+
+        :space_around when length(children_with_final) > 0 ->
+          extra = (width - total_main_size) / (length(children_with_final) + 1)
+          {x + extra, extra}
+
+        :space_evenly when length(children_with_final) > 0 ->
+          extra = (width - total_main_size) / (length(children_with_final) + 1)
+          {x + extra, extra}
+
+        _ ->
+          {start_x, gap_size}
+      end
+
+    {laid_out, _} =
+      Enum.map_reduce(children_with_final, {start_x, y}, fn {child, info}, {cx, cy} ->
+        cross_size = get_cross_size(child, info.final_size, height, align_items, :row)
+
+        # Store computed dimensions for flex items
+        child_with_computed = put_computed_dimensions(child, info.final_size, nil)
+
+        # DEBUG: IO.puts("position_row: final_size=#{info.final_size}, cx=#{cx}")
+
+        laid_out =
+          do_calculate_layout(
+            child_with_computed,
+            trunc(cx),
+            trunc(cy + calculate_align_offset(cross_size, height, align_items, :row)),
+            trunc(info.final_size),
+            height,
+            %{left: trunc(parent_pos.left + cx), top: trunc(parent_pos.top + cy)}
+          )
+
+        next_x = cx + info.final_size + extra_gap
+        {laid_out, {next_x, cy}}
+      end)
+
+    {laid_out, {0, 0}}
+  end
+
+  defp position_column_children(
+         children_with_final,
+         x,
+         y,
+         width,
+         height,
+         gap_size,
+         justify_content,
+         align_items,
+         parent_pos,
+         direction
+       ) do
+    total_main_size =
+      Enum.reduce(children_with_final, 0, fn {_child, info}, acc ->
+        acc + info.final_size
+      end)
+
+    gap_total = max(0, length(children_with_final) - 1) * gap_size
+    total_size_with_gaps = total_main_size + gap_total
+
+    # Calculate starting position based on justify_content
+    start_y =
+      case justify_content do
+        :flex_end -> y + height - total_size_with_gaps
+        :center -> y + (height - total_size_with_gaps) / 2
+        _ -> y
+      end
+
+    # Handle space-between, space-around, space_evenly
+    {start_y, extra_gap} =
+      case justify_content do
+        :space_between when length(children_with_final) > 1 ->
+          extra = (height - total_main_size) / (length(children_with_final) - 1)
+          {y, extra}
+
+        :space_around when length(children_with_final) > 0 ->
+          extra = (height - total_main_size) / (length(children_with_final) + 1)
+          {y + extra, extra}
+
+        :space_evenly when length(children_with_final) > 0 ->
+          extra = (height - total_main_size) / (length(children_with_final) + 1)
+          {y + extra, extra}
+
+        _ ->
+          {start_y, gap_size}
+      end
+
+    {laid_out, _} =
+      Enum.map_reduce(children_with_final, {x, start_y}, fn {child, info}, {cx, cy} ->
+        cross_size = get_cross_size(child, info.final_size, width, align_items, :column)
+
+        # Store computed dimensions for flex items
+        child_with_computed = put_computed_dimensions(child, nil, info.final_size)
+
+        laid_out =
+          do_calculate_layout(
+            child_with_computed,
+            cx + calculate_align_offset(cross_size, width, align_items, :column),
+            cy,
+            width,
+            trunc(info.final_size),
+            %{left: parent_pos.left + cx, top: parent_pos.top + cy}
+          )
+
+        next_y = cy + info.final_size + extra_gap
+        {laid_out, {cx, next_y}}
+      end)
+
+    {laid_out, {0, 0}}
+  end
+
+  defp get_cross_size(child, main_size, container_size, align_items, direction) do
+    case child do
+      %TextNode{node_value: text} ->
+        if direction == :row do
+          count_lines(text)
+        else
+          MeasureText.measure_width(text)
+        end
+
+      %DOMElement{style: %{alignSelf: alignSelf}} when alignSelf != nil and alignSelf != :auto ->
+        # Use alignSelf for cross-axis size
+        container_size
+
+      %DOMElement{yoga_node: layout} when is_map(layout) ->
+        if direction == :row do
+          layout.height
+        else
+          layout.width
+        end
+
+      _ ->
+        container_size
+    end
+  end
+
+  defp calculate_align_offset(child_size, container_size, align_items, direction) do
+    case align_items do
+      :flex_end -> container_size - child_size
+      :center -> (container_size - child_size) / 2
+      # flex_start, stretch, baseline
+      _ -> 0
+    end
   end
 
   defp measure_children(children) do
